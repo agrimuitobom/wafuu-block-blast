@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>雅・ブロックブラスト — Miyabi Block Blast</title>
+  <style>
+    /* --- 和風テイストのグローバルCSS --- */
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&display=swap');
+
+    :root {
+      --bg-dark: #0a0d10;
+      --gold: #d4af37;
+      --gold-dark: #aa7c11;
+      --gold-light: #ffe07d;
+      --urushi: #901b1b;
+      --indigo: #0f3057;
+      --wood: #3d2f1d;
+      --font-family: 'Noto Serif JP', "Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none; /* スマホでの意図しない画面スクロールを防止 */
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      /* 和風「青海波」の背景グラフィックを静的なSVGパターンとして埋め込み */
+      background-image: 
+        radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.04) 0%, rgba(10, 13, 16, 0.98) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M0 0h80v80H0z' fill='none'/%3E%3Cg stroke='%23ffffff' stroke-opacity='0.02' stroke-width='1'%3E%3Cpath d='M40 0a40 40 0 0 1 40 40M40 10a30 30 0 0 1 30 30M40 20a20 20 0 0 1 20 20M40 30a10 10 0 0 1 10 10'/%3E%3Cpath d='M0 40a40 40 0 0 1 40 40M0 50a30 30 0 0 1 30 30M0 60a20 20 0 0 1 20 30M0 70a10 10 0 0 1 10 10'/%3E%3Cpath d='M80 40a40 40 0 0 1-40 40M80 50a30 30 0 0 1-30 30M80 60a20 20 0 0 1-20 10M80 70a10 10 0 0 1-10 10'/%3E%3C/g%3E%3C/svg%3E");
+      color: #f5f5f5;
+      font-family: var(--font-family);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-container {
+      width: 100%;
+      max-width: 500px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100vh;
+      max-height: 900px;
+    }
+
+    /* --- ヘッダー領域（和風タイトル＆スコア板） --- */
+    header {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 5px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: 0.2rem;
+      color: var(--gold);
+      text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 10px rgba(212, 175, 55, 0.3);
+      margin-bottom: 8px;
+    }
+
+    h1 span {
+      font-size: 1.1rem;
+      display: block;
+      color: #bbb;
+      letter-spacing: 0.1rem;
+      font-weight: normal;
+      margin-top: 2px;
+    }
+
+    /* 木札をイメージしたスコア表示板 */
+    .scoreboard-container {
+      display: flex;
+      justify-content: space-around;
+      width: 100%;
+      margin: 5px 0;
+      gap: 15px;
+    }
+
+    .kifuda-score {
+      flex: 1;
+      background: linear-gradient(135deg, #2b2114 0%, #1a140d 100%);
+      border: 2px solid var(--gold-dark);
+      border-radius: 4px;
+      padding: 6px 10px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.8), 0 4px 6px rgba(0,0,0,0.6);
+      position: relative;
+    }
+
+    /* 和の角飾り */
+    .kifuda-score::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px; right: 2px; bottom: 2px;
+      border: 1px dashed rgba(212,175,55,0.2);
+      pointer-events: none;
+    }
+
+    .kifuda-label {
+      font-size: 0.75rem;
+      color: #aaa;
+      margin-bottom: 2px;
+      text-align: center;
+    }
+
+    .kifuda-value {
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: var(--gold-light);
+      text-shadow: 1px 1px 2px black;
+      text-align: center;
+    }
+
+    /* --- メイン盤面エリア --- */
+    #board-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      max-width: 420px;
+      background: #12100e;
+      border: 6px double var(--gold);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.9), 0 0 15px rgba(212, 175, 55, 0.1);
+      overflow: hidden;
+    }
+
+    #board-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* --- 下部ブロック補充スロットエリア --- */
+    #slots-container {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 420px;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .slot-wrapper {
+      flex: 1;
+      aspect-ratio: 1;
+      background: rgba(18, 14, 10, 0.6);
+      border: 2px solid #2d251e;
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    /* タップ選択時の黄金オーラアニメーション */
+    .slot-wrapper.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 15px rgba(212, 175, 55, 0.6);
+      animation: pulsate-gold 1.5s infinite alternate;
+    }
+
+    @keyframes pulsate-gold {
+      0% { box-shadow: 0 0 5px rgba(212, 175, 55, 0.3); }
+      100% { box-shadow: 0 0 18px rgba(212, 175, 55, 0.8); }
+    }
+
+    .slot-canvas {
+      width: 85%;
+      height: 85%;
+      pointer-events: none; /* タッチイベントは親のラッパーで拾う */
+    }
+
+    /* --- メニュー・制御用木札ボタン --- */
+    #control-panel {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      width: 100%;
+      max-width: 420px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+
+    .wood-btn {
+      flex: 1;
+      background: linear-gradient(180deg, #513e28 0%, #2f2315 100%);
+      border: 1px solid var(--gold-dark);
+      color: #eed6b3;
+      padding: 10px 15px;
+      font-family: var(--font-family);
+      font-size: 0.9rem;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+      position: relative;
+      transition: filter 0.2s, transform 0.1s;
+    }
+
+    .wood-btn:active {
+      transform: scale(0.97);
+      filter: brightness(0.9);
+    }
+
+    .wood-btn::before {
+      content: '';
+      position: absolute;
+      top: 1px; left: 1px; right: 1px; bottom: 1px;
+      border: 1px dashed rgba(212, 175, 55, 0.15);
+      pointer-events: none;
+    }
+
+    /* --- ドラッグ追従用の固定オーバーレイCanvas --- */
+    #drag-overlay {
+      position: fixed;
+      pointer-events: none;
+      display: none;
+      z-index: 1000;
+      filter: drop-shadow(0 8px 12px rgba(0,0,0,0.7));
+    }
+
+    /* --- モーダル（解説、ゲームオーバー共通） --- */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 2000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* 巻物を広げたようなデザイン */
+    .makimono-content {
+      background: #f4ecd8; /* 和紙の色 */
+      color: #2b2015;
+      border-left: 18px solid var(--urushi); /* 赤い漆の軸 */
+      border-right: 18px solid var(--urushi);
+      border-top: 4px solid var(--gold);
+      border-bottom: 4px solid var(--gold);
+      box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+      border-radius: 4px;
+      width: 100%;
+      max-width: 400px;
+      padding: 25px 20px;
+      position: relative;
+      animation: makimono-open 0.4s ease-out forwards;
+      transform-origin: center;
+    }
+
+    @keyframes makimono-open {
+      0% { transform: scaleX(0.1) scaleY(0.9); opacity: 0; }
+      100% { transform: scaleX(1) scaleY(1); opacity: 1; }
+    }
+
+    .makimono-title {
+      font-size: 1.8rem;
+      font-weight: bold;
+      text-align: center;
+      color: var(--urushi);
+      margin-bottom: 15px;
+      border-bottom: 2px double rgba(144, 27, 27, 0.3);
+      padding-bottom: 8px;
+    }
+
+    .makimono-body {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .makimono-body p {
+      margin-bottom: 10px;
+    }
+
+    .makimono-body ul {
+      margin-left: 18px;
+      margin-bottom: 10px;
+    }
+
+    .makimono-body li {
+      margin-bottom: 5px;
+    }
+
+    .score-result-box {
+      background: rgba(43, 32, 21, 0.08);
+      border: 1px dashed var(--wood);
+      padding: 12px;
+      border-radius: 4px;
+      text-align: center;
+      margin: 15px 0;
+    }
+
+    .result-score-val {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--urushi);
+    }
+
+    .makimono-btn {
+      display: block;
+      width: 100%;
+      background: var(--urushi);
+      color: #fff;
+      border: 2px solid var(--gold);
+      font-family: var(--font-family);
+      font-size: 1.1rem;
+      font-weight: bold;
+      padding: 10px;
+      cursor: pointer;
+      border-radius: 4px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      transition: background-color 0.2s;
+    }
+
+    .makimono-btn:hover {
+      background: #a82424;
+    }
+
+    /* 手動切り替え操作ガイドの通知トースト */
+    #guide-toast {
+      position: absolute;
+      bottom: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 14, 10, 0.95);
+      border: 1px solid var(--gold);
+      color: var(--gold-light);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 100;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+
+    #guide-toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container">
+    <!-- ヘッダー -->
+    <header>
+      <h1>雅・百華連鎖<span>— MIYABI BLOCK BLAST —</span></h1>
+      <div class="scoreboard-container">
+        <div class="kifuda-score">
+          <div class="kifuda-label">得 点</div>
+          <div id="score" class="kifuda-value">0</div>
+        </div>
+        <div class="kifuda-score">
+          <div class="kifuda-label">最高得点</div>
+          <div id="high-score" class="kifuda-value">0</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- メイン盤面Canvas -->
+    <div id="board-wrapper">
+      <canvas id="board-canvas" width="400" height="400"></canvas>
+      <div id="guide-toast">盤面をタップして配置します</div>
+    </div>
+
+    <!-- 補充用スロット -->
+    <div id="slots-container">
+      <div class="slot-wrapper" data-index="0">
+        <canvas class="slot-canvas" width="120" height="120"></canvas>
+      </div>
+      <div class="slot-wrapper" data-index="1">
+        <canvas class="slot-canvas" width="120" height="120"></canvas>
+      </div>
+      <div class="slot-wrapper" data-index="2">
+        <canvas class="slot-canvas" width="120" height="120"></canvas>
+      </div>
+    </div>
+
+    <!-- コントロールボタン -->
+    <div id="control-panel">
+      <button id="help-btn" class="wood-btn">手引 (遊び方)</button>
+      <button id="sound-btn" class="wood-btn">音響: 入</button>
+      <button id="reset-btn" class="wood-btn">一から (再始動)</button>
+    </div>
+  </div>
+
+  <!-- ドラッグ追従用Canvas -->
+  <canvas id="drag-overlay" width="120" height="120"></canvas>
+
+  <!-- 手引（ヘルプ）モーダル -->
+  <div id="help-modal" class="modal-overlay">
+    <div class="makimono-content">
+      <div class="makimono-title">雅・百華連鎖の手引</div>
+      <div class="makimono-body">
+        <p><strong>【基本規則】</strong></p>
+        <p>十×十の盤面に、画面下の３つのブロックを隙間なくはめ込んでいきます。縦または横の１列がすべて埋まると、その列は<strong>桜吹雪</strong>とともに消え去り（連鎖）、得点が加算されます。</p>
+        <p>３つのブロックをすべて配置すると新たなブロックが補充されます。手持ちのブロックが盤面のどこにも置けなくなった時点で<strong>「終局（ゲームオーバー）」</strong>となります。</p>
+        <p><strong>【二通りの操作法】</strong></p>
+        <ul>
+          <li><strong>一：つまみ配置（ドラッグ＆ドロップ）</strong><br>下のブロックをつまんで（長押し・ドラッグ）盤面の好みの場所まで運んで放します。</li>
+          <li><strong>二：指差し配置（タップ２ステップ）</strong><br>下のブロックをポンと叩いて「選択（金色に点滅）」し、盤面上の置きたいマスをもう一度タップして一発配置。置ける場所は盤面に金の点線枠で光って案内されます。</li>
+        </ul>
+      </div>
+      <button id="close-help-btn" class="makimono-btn">承知いたした</button>
+    </div>
+  </div>
+
+  <!-- 終局（ゲームオーバー）モーダル -->
+  <div id="game-over-modal" class="modal-overlay">
+    <div class="makimono-content" style="text-align: center;">
+      <div class="makimono-title" style="font-size: 2.2rem; letter-spacing: 0.3rem;">終 局</div>
+      <div class="makimono-body">
+        <p>手持ちのブロックを置く場所がなくなりました。</p>
+        <div class="score-result-box">
+          <div style="font-size: 0.9rem; color: #555; margin-bottom: 5px;">本日の戦績</div>
+          <div id="result-score" class="result-score-val">0</div>
+          <div id="new-record-tag" style="display: none; color: var(--gold-dark); font-weight: bold; margin-top: 5px; font-size: 0.85rem;">✨ 最高得点更新！ ✨</div>
+        </div>
+      </div>
+      <button id="restart-btn" class="makimono-btn" style="font-size: 1.2rem;">もう一度挑む</button>
+    </div>
+  </div>
+
+  <script>
+    // --- ゲームで使用するブロック全17形状 ---
+    const SHAPES = [
+      [[1]], // 1x1単一
+      [[1, 1]], // 1x2横
+      [[1], [1]], // 2x1縦
+      [[1, 1, 1]], // 1x3横
+      [[1], [1], [1]], // 3x1縦
+      [[1, 1, 1, 1]], // 1x4横
+      [[1], [1], [1], [1]], // 4x1縦
+      [[1, 1], [1, 1]], // 2x2正方形
+      [[1, 1, 1], [0, 1, 0]], // T字
+      [[1, 0], [1, 0], [1, 1]], // L字
+      [[0, 1], [0, 1], [1, 1]], // 逆L字
+      [[1, 1, 0], [0, 1, 1]], // Z字
+      [[0, 1, 1], [1, 1, 0]], // S字
+      [[1, 1], [1, 0]], // 2x2のL型
+      [[1, 1, 1], [1, 0, 0], [1, 0, 0]], // 巨大L字
+      [[1, 1, 1], [0, 0, 1], [0, 0, 1]], // 巨大逆L字
+      [[1, 1, 1], [1, 1, 1], [1, 1, 1]]  // 3x3正方形（高難度）
+    ];
+
+    // --- Web Audio APIによる和楽器シンセサイザ ---
+    class SoundManager {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playDrum() { // 鼓（つづみ）「ポンッ」
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.2);
+      }
+      playPlace() { // 拍子木「コトッ」
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(350, this.ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.08);
+      }
+      playClear() { // 和鈴・三味線の煌びやかな響き「シャーン」
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const chords = [587.33, 880.00, 1174.66, 1760.00]; // 雅な和の響き
+        chords.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          const vol = idx === 0 ? 0.12 : 0.07;
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2 - idx * 0.15);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(now + 1.2);
+        });
+      }
+      playGameOver() { // 寺院の深き大鐘「ゴーーーン…」
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const base = 90;
+        const partials = [1, 1.5, 2, 2.25, 3];
+        partials.forEach((p) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base * p, now);
+          gain.gain.setValueAtTime(0.25 / p, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 3.0);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(now + 3.0);
+        });
+      }
+    }
+
+    const sounds = new SoundManager();
+
+    // --- パーティクルエフェクト（桜吹雪＆消滅時の煙） ---
+    class Particle {
+      constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 6;
+        this.vy = -Math.random() * 5 - 2; // 上に吹き上げる
+        this.size = Math.random() * 5 + 4;
+        this.alpha = 1;
+        this.rotation = Math.random() * Math.PI * 2;
+        this.vRotation = (Math.random() - 0.5) * 0.15;
+        this.color = color || '#ffccd5'; // 桜のピンク
+        this.gravity = 0.12;
+        this.wind = 0.03;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += this.gravity;
+        this.vx += (Math.random() - 0.5) * 0.08 + this.wind;
+        this.alpha -= 0.012;
+        this.rotation += this.vRotation;
+      }
+      draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        ctx.fillStyle = this.color;
+        
+        // 桜の花びらをベジェ曲線で情緒豊かに描画
+        ctx.beginPath();
+        ctx.moveTo(0, -this.size);
+        ctx.quadraticCurveTo(this.size * 0.7, -this.size * 0.7, this.size * 0.2, 0);
+        ctx.quadraticCurveTo(this.size * 0.7, this.size * 0.7, 0, this.size);
+        ctx.quadraticCurveTo(-this.size * 0.7, this.size * 0.7, -this.size * 0.2, 0);
+        ctx.quadraticCurveTo(-this.size * 0.7, -this.size * 0.7, 0, -this.size);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // --- ゲームステート管理 ---
+    const boardCanvas = document.getElementById('board-canvas');
+    const boardCtx = boardCanvas.getContext('2d');
+    const dragOverlay = document.getElementById('drag-overlay');
+    const dragCtx = dragOverlay.getContext('2d');
+
+    const board = Array(10).fill(null).map(() => Array(10).fill(0));
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('miyabi_high_score')) || 0;
+
+    let slots = [null, null, null]; // 手札スロット3つ
+    let selectedSlotIndex = null; // タップで選択中のスロットインデックス
+    let particles = []; // パーティクル配列
+
+    // ドラッグ＆ドロップ用ステート
+    let isDragging = false;
+    let dragIndex = null;
+    let dragStartPos = { x: 0, y: 0 };
+    let dragCurrentPos = { x: 0, y: 0 };
+    let boardHoverCell = { x: -1, y: -1 }; // 現在ホバーしている盤面セル
+    let isTouchMode = false;
+
+    // --- 初期セットアップ ---
+    document.getElementById('high-score').textContent = highScore;
+
+    function initGame() {
+      // 盤面クリア
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 10; c++) {
+          board[r][c] = 0;
+        }
+      }
+      score = 0;
+      updateScoreUI();
+      selectedSlotIndex = null;
+      isDragging = false;
+      boardHoverCell = { x: -1, y: -1 };
+      replenishSlots();
+      hideModals();
+    }
+
+    function updateScoreUI() {
+      document.getElementById('score').textContent = score;
+      if (score > highScore) {
+        highScore = score;
+        document.getElementById('high-score').textContent = highScore;
+        localStorage.setItem('miyabi_high_score', highScore);
+      }
+    }
+
+    // --- ランダムブロック生成 ---
+    function generateBlock() {
+      const shapeIndex = Math.floor(Math.random() * SHAPES.length);
+      const patternId = Math.floor(Math.random() * 5) + 1; // 1〜5の和柄ID
+      return {
+        shape: SHAPES[shapeIndex],
+        patternId: patternId
+      };
+    }
+
+    function replenishSlots() {
+      const allEmpty = slots.every(s => s === null);
+      if (allEmpty) {
+        for (let i = 0; i < 3; i++) {
+          slots[i] = generateBlock();
+        }
+        drawAllSlots();
+        // 補充されたタイミングでゲームオーバー判定
+        if (checkGameOver()) {
+          triggerGameOver();
+        }
+      }
+    }
+
+    // --- 和柄のレンダリングエンジン ---
+    function drawPattern(ctx, x, y, size, patternId, isPreview = false) {
+      ctx.save();
+      ctx.globalAlpha = isPreview ? 0.45 : 1.0;
+      
+      // クリップしてセルの外にはみ出させない
+      ctx.beginPath();
+      ctx.rect(x, y, size, size);
+      ctx.clip();
+
+      switch (patternId) {
+        case 1: // 【金箔 (Kinhaku)】絢爛豪華な黄金グラデーション
+          {
+            const grad = ctx.createLinearGradient(x, y, x + size, y + size);
+            grad.addColorStop(0, '#ffe484');
+            grad.addColorStop(0.5, '#d4af37');
+            grad.addColorStop(1, '#906d09');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, size, size);
+            // 散りばめられた金粉の輝き
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            for (let i = 0; i < 6; i++) {
+              const px = x + ((i * 13 + 5) % (size - 4)) + 2;
+              const py = y + ((i * 7 + 3) % (size - 4)) + 2;
+              ctx.fillRect(px, py, 1.5, 1.5);
+            }
+          }
+          break;
+        case 2: // 【市松 (Ichimatsu)】漆黒と朱赤の格子
+          {
+            ctx.fillStyle = '#901b1b'; // 漆塗りの朱赤
+            ctx.fillRect(x, y, size, size);
+            ctx.fillStyle = '#1e1c1a'; // 漆塗りの黒
+            ctx.fillRect(x, y, size / 2, size / 2);
+            ctx.fillRect(x + size / 2, y + size / 2, size / 2, size / 2);
+          }
+          break;
+        case 3: // 【青海波 (Seigaiha)】静かな藍の無限の海
+          {
+            ctx.fillStyle = '#0f2c59'; // 藍色
+            ctx.fillRect(x, y, size, size);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            const cx = x + size / 2;
+            const cy = y + size;
+            for (let r = size; r > 0; r -= size / 3.5) {
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, Math.PI, 0);
+              ctx.stroke();
+            }
+            // 上角の波頭
+            ctx.beginPath();
+            ctx.arc(x, y, size / 3, 0, Math.PI / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + size, y, size / 3, Math.PI / 2, Math.PI);
+            ctx.stroke();
+          }
+          break;
+        case 4: // 【麻の葉 (Asanoha)】厄除けを願う幾何学スター
+          {
+            ctx.fillStyle = '#3c2357'; // 濃い藤紫
+            ctx.fillRect(x, y, size, size);
+            ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)'; // 繊細な金のライン
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            // 対角線
+            ctx.moveTo(x, y); ctx.lineTo(x + size, y + size);
+            ctx.moveTo(x + size, y); ctx.lineTo(x, y + size);
+            // 十字
+            ctx.moveTo(x + size/2, y); ctx.lineTo(x + size/2, y + size);
+            ctx.moveTo(x, y + size/2); ctx.lineTo(x + size, y + size/2);
+            // ダイヤモンドライン
+            ctx.moveTo(x, y + size/2); ctx.lineTo(x + size/2, y);
+            ctx.lineTo(x + size, y + size/2);
+            ctx.lineTo(x + size/2, y + size);
+            ctx.closePath();
+            ctx.stroke();
+          }
+          break;
+        case 5: // 【鶯矢絣 (Uguisu Yagasuri)】抹茶色のレトロストライプ
+          {
+            ctx.fillStyle = '#4c5828'; // 抹茶
+            ctx.fillRect(x, y, size, size);
+            ctx.fillStyle = '#7a8e48'; // 鶯色
+            ctx.beginPath();
+            ctx.moveTo(x, y + size / 2);
+            ctx.lineTo(x + size / 2, y);
+            ctx.lineTo(x + size, y);
+            ctx.lineTo(x, y + size);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x + size / 2, y + size);
+            ctx.lineTo(x + size, y + size / 2);
+            ctx.lineTo(x + size, y + size);
+            ctx.closePath();
+            ctx.fill();
+          }
+          break;
+      }
+
+      // 格調高き和風のフチ取り（漆塗りの外枠効果）
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, size, size);
+
+      // 内側のわずかなハイライト線で立体感を付加
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y + size);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + size, y);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 障子の桟をイメージした空のセル描画
+    function drawEmptyCell(ctx, x, y, size) {
+      ctx.save();
+      // 暗闇に溶け込む木目の味わい
+      ctx.fillStyle = '#181512';
+      ctx.fillRect(x, y, size, size);
+
+      // 障子の縦横木枠（桟）
+      ctx.strokeStyle = '#2d2118';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, size, size);
+
+      // セル中央の風雅な十文字ドット
+      ctx.strokeStyle = '#3d2e20';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x + size / 2 - 2, y + size / 2);
+      ctx.lineTo(x + size / 2 + 2, y + size / 2);
+      ctx.moveTo(x + size / 2, y + size / 2 - 2);
+      ctx.lineTo(x + size / 2, y + size / 2 + 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // --- メイン盤面Canvas描画 ---
+    function drawBoard() {
+      boardCtx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+      const cellSize = boardCanvas.width / 10;
+
+      // 1. 下地の畳または障子盤面の描画
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 10; c++) {
+          if (board[r][c] === 0) {
+            drawEmptyCell(boardCtx, c * cellSize, r * cellSize, cellSize);
+          } else {
+            drawPattern(boardCtx, c * cellSize, r * cellSize, cellSize, board[r][c]);
+          }
+        }
+      }
+
+      // 2. タップ選択時の配置支援ガイド（点線金枠ハイライト）
+      if (selectedSlotIndex !== null && slots[selectedSlotIndex]) {
+        const shape = slots[selectedSlotIndex].shape;
+        boardCtx.save();
+        boardCtx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+        boardCtx.lineWidth = 2;
+        boardCtx.setLineDash([4, 4]); // 点線
+        
+        for (let r = 0; r <= 10 - shape.length; r++) {
+          for (let c = 0; c <= 10 - shape[0].length; c++) {
+            if (canPlaceBlock(board, shape, c, r)) {
+              // 置ける位置の左上マスをほのかに囲う
+              boardCtx.strokeRect(c * cellSize + 2, r * cellSize + 2, cellSize - 4, cellSize - 4);
+              // 角の和風装飾
+              boardCtx.fillStyle = 'rgba(212, 175, 55, 0.2)';
+              boardCtx.fillRect(c * cellSize + 4, r * cellSize + 4, cellSize - 8, cellSize - 8);
+            }
+          }
+        }
+        boardCtx.restore();
+      }
+
+      // 3. 配置可能な場合のドラッグ中の半透明プレビュー
+      if ((isDragging || selectedSlotIndex !== null) && boardHoverCell.x !== -1 && boardHoverCell.y !== -1) {
+        const activeBlock = isDragging ? slots[dragIndex] : slots[selectedSlotIndex];
+        if (activeBlock) {
+          const shape = activeBlock.shape;
+          const pId = activeBlock.patternId;
+          const canPlace = canPlaceBlock(board, shape, boardHoverCell.x, boardHoverCell.y);
+          
+          for (let r = 0; r < shape.length; r++) {
+            for (let c = 0; c < shape[0].length; c++) {
+              if (shape[r][c] !== 0) {
+                const targetX = boardHoverCell.x + c;
+                const targetY = boardHoverCell.y + r;
+                if (targetX < 10 && targetY < 10) {
+                  if (canPlace) {
+                    drawPattern(boardCtx, targetX * cellSize, targetY * cellSize, cellSize, pId, true);
+                  } else {
+                    // 配置不能エリアは朱赤の格子で危険警告
+                    boardCtx.save();
+                    boardCtx.fillStyle = 'rgba(144, 27, 27, 0.35)';
+                    boardCtx.fillRect(targetX * cellSize, targetY * cellSize, cellSize, cellSize);
+                    boardCtx.strokeStyle = 'rgba(144, 27, 27, 0.8)';
+                    boardCtx.lineWidth = 2;
+                    boardCtx.strokeRect(targetX * cellSize + 1, targetY * cellSize + 1, cellSize - 2, cellSize - 2);
+                    boardCtx.restore();
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 4. パーティクルの描画と更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        if (particles[i].alpha <= 0) {
+          particles.splice(i, 1);
+        } else {
+          particles[i].draw(boardCtx);
+        }
+      }
+    }
+
+    // --- 下部スロットCanvasの描画 ---
+    function drawSlot(index) {
+      const slotEl = document.querySelector(`.slot-wrapper[data-index="${index}"]`);
+      const canvas = slotEl.querySelector('.slot-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const block = slots[index];
+      if (!block) {
+        slotEl.style.opacity = '0.3';
+        return;
+      }
+      slotEl.style.opacity = '1';
+
+      const shape = block.shape;
+      const rows = shape.length;
+      const cols = shape[0].length;
+
+      // セルサイズをフィットさせるよう動的計算
+      const maxDim = Math.max(rows, cols);
+      const cellSize = Math.min(canvas.width / maxDim, 25); // スロット内は小型化してプレビュー
+
+      // スロットの中央に配置
+      const startX = (canvas.width - cols * cellSize) / 2;
+      const startY = (canvas.height - rows * cellSize) / 2;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (shape[r][c] !== 0) {
+            drawPattern(ctx, startX + c * cellSize, startY + r * cellSize, cellSize, block.patternId);
+          }
+        }
+      }
+    }
+
+    function drawAllSlots() {
+      for (let i = 0; i < 3; i++) {
+        drawSlot(i);
+        const wrapper = document.querySelector(`.slot-wrapper[data-index="${i}"]`);
+        if (selectedSlotIndex === i) {
+          wrapper.classList.add('selected');
+        } else {
+          wrapper.classList.remove('selected');
+        }
+      }
+    }
+
+    // --- ブロック配置可能判定ロジック ---
+    function canPlaceBlock(b, shape, startX, startY) {
+      const rows = shape.length;
+      const cols = shape[0].length;
+      if (startX + cols > 10 || startY + rows > 10) return false;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (shape[r][c] !== 0) {
+            if (b[startY + r][startX + c] !== 0) {
+              return false; // 重なりあり
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    // --- 連鎖（ブラスト）＆消滅チェック ---
+    function checkAndClearLines() {
+      let fullRows = [];
+      let fullCols = [];
+
+      // 1. 横列の走査
+      for (let r = 0; r < 10; r++) {
+        let isRowFull = true;
+        for (let c = 0; c < 10; c++) {
+          if (board[r][c] === 0) {
+            isRowFull = false;
+            break;
+          }
+        }
+        if (isRowFull) fullRows.push(r);
+      }
+
+      // 2. 縦列の走査
+      for (let c = 0; c < 10; c++) {
+        let isColFull = true;
+        for (let r = 0; r < 10; r++) {
+          if (board[r][c] === 0) {
+            isColFull = false;
+            break;
+          }
+        }
+        if (isColFull) fullCols.push(c);
+      }
+
+      const totalLinesCleared = fullRows.length + fullCols.length;
+
+      if (totalLinesCleared > 0) {
+        sounds.playClear();
+        const cellSize = boardCanvas.width / 10;
+
+        // 連鎖消滅によるスコア加算：コンボボーナス付き
+        // 1列=10点、2列=30点、3列=60点、4列=100点...
+        const basePoint = 10;
+        let pointsEarned = 0;
+        for (let l = 1; l <= totalLinesCleared; l++) {
+          pointsEarned += basePoint * l;
+        }
+        score += pointsEarned;
+        updateScoreUI();
+
+        // 3. 桜パーティクル発生
+        // 横列の消去エフェクト
+        fullRows.forEach(r => {
+          for (let c = 0; c < 10; c++) {
+            const pId = board[r][c];
+            // 各消去セルから桜の花びらをまき散らす
+            const cellCenterX = c * cellSize + cellSize / 2;
+            const cellCenterY = r * cellSize + cellSize / 2;
+            for (let p = 0; p < 8; p++) {
+              particles.push(new Particle(cellCenterX, cellCenterY, getCherryColor(pId)));
+            }
+            board[r][c] = 0; // 空にする
+          }
+        });
+
+        // 縦列の消去エフェクト
+        fullCols.forEach(c => {
+          for (let r = 0; r < 10; r++) {
+            // すでに横列走査で消えていたら飛ばす（重複防止）
+            if (board[r][c] !== 0) {
+              const pId = board[r][c];
+              const cellCenterX = c * cellSize + cellSize / 2;
+              const cellCenterY = r * cellSize + cellSize / 2;
+              for (let p = 0; p < 8; p++) {
+                particles.push(new Particle(cellCenterX, cellCenterY, getCherryColor(pId)));
+              }
+              board[r][c] = 0;
+            }
+          }
+        });
+      }
+    }
+
+    // 和柄に応じたサクラ・パーティクルの色合い
+    function getCherryColor(patternId) {
+      const colors = {
+        1: '#ffebaa', // 金箔 -> 金のきらめき粉
+        2: '#ff9494', // 市松 -> 緋桜
+        3: '#a3d8f4', // 青海波 -> 水色のしずく花
+        4: '#e1bee7', // 麻の葉 -> 薄紫の桜
+        5: '#d0e1a4'  // 鶯矢絣 -> 鶯桜
+      };
+      return colors[patternId] || '#ffccd5';
+    }
+
+    // --- ゲームオーバー（終局）判定 ---
+    function checkGameOver() {
+      // 残っているブロックがあるか確認
+      const remainingSlots = slots.filter(s => s !== null);
+      if (remainingSlots.length === 0) return false;
+
+      // 各残りブロックが、盤面のどこか1ヶ所でも置けるか走査
+      for (const block of remainingSlots) {
+        const shape = block.shape;
+        const rows = shape.length;
+        const cols = shape[0].length;
+
+        for (let r = 0; r <= 10 - rows; r++) {
+          for (let c = 0; c <= 10 - cols; c++) {
+            if (canPlaceBlock(board, shape, c, r)) {
+              return false; // 置ける場所が残っている
+            }
+          }
+        }
+      }
+      return true; // どこにも置けなくなった
+    }
+
+    function triggerGameOver() {
+      sounds.playGameOver();
+      document.getElementById('result-score').textContent = score;
+      const isNewRecord = score > highScore;
+      document.getElementById('new-record-tag').style.display = isNewRecord ? 'block' : 'none';
+      
+      setTimeout(() => {
+        document.getElementById('game-over-modal').style.display = 'flex';
+      }, 1000);
+    }
+
+    // --- ドラッグ描画バッファ（オーバーレイの更新） ---
+    function updateDragOverlay(block, scale) {
+      const shape = block.shape;
+      const rows = shape.length;
+      const cols = shape[0].length;
+      const cellSize = 38; // 盤面セルサイズに近い大きさで浮遊させる
+
+      dragOverlay.width = cols * cellSize + 10;
+      dragOverlay.height = rows * cellSize + 10;
+
+      dragCtx.clearRect(0, 0, dragOverlay.width, dragOverlay.height);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (shape[r][c] !== 0) {
+            drawPattern(dragCtx, c * cellSize + 5, r * cellSize + 5, cellSize, block.patternId);
+          }
+        }
+      }
+    }
+
+    // --- タッチ・マウスイベント座標の論理セル変換 ---
+    function getBoardCellFromClient(clientX, clientY) {
+      const rect = boardCanvas.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right &&
+          clientY >= rect.top && clientY <= rect.bottom) {
+        
+        // 拡大縮小に対応したスケール変換
+        const x = (clientX - rect.left) * (boardCanvas.width / rect.width);
+        const y = (clientY - rect.top) * (boardCanvas.height / rect.height);
+        
+        const cellSize = boardCanvas.width / 10;
+        const cellX = Math.floor(x / cellSize);
+        const cellY = Math.floor(y / cellSize);
+        return { x: cellX, y: cellY };
+      }
+      return null;
+    }
+
+    // --- 入力ハンドリングシステム（ドラッグ ＆ タップ） ---
+    const slotWrappers = document.querySelectorAll('.slot-wrapper');
+
+    slotWrappers.forEach((wrapper) => {
+      // 1. つまみ(ドラッグ)＆指差し(タップ)共通の開始
+      const handleStart = (e) => {
+        sounds.init();
+        const index = parseInt(wrapper.getAttribute('data-index'));
+        const block = slots[index];
+        if (!block) return;
+
+        isTouchMode = e.type.startsWith('touch');
+        const clientX = isTouchMode ? e.touches[0].clientX : e.clientX;
+        const clientY = isTouchMode ? e.touches[0].clientY : e.clientY;
+
+        isDragging = true;
+        dragIndex = index;
+        dragStartPos = { x: clientX, y: clientY };
+        dragCurrentPos = { x: clientX, y: clientY };
+
+        // 選択インデックスを仮設定
+        if (selectedSlotIndex === index) {
+          // すでにタップ選択されている場合、再タップで選択解除
+          selectedSlotIndex = null;
+        } else {
+          selectedSlotIndex = index;
+        }
+
+        sounds.playDrum();
+        updateDragOverlay(block);
+        positionDragOverlay(clientX, clientY);
+        drawAllSlots();
+      };
+
+      wrapper.addEventListener('mousedown', handleStart);
+      wrapper.addEventListener('touchstart', handleStart, { passive: true });
+    });
+
+    // ドラッグ中のオーバーレイ表示位置調整（スマホ対応おもてなしシフト）
+    function positionDragOverlay(x, y) {
+      if (!isDragging) return;
+      dragOverlay.style.display = 'block';
+      
+      const width = dragOverlay.width;
+      const height = dragOverlay.height;
+      
+      dragOverlay.style.left = `${x - width / 2}px`;
+      // スマホ（タッチ操作）の場合、指でブロックが隠れないように上方にシフト
+      if (isTouchMode) {
+        dragOverlay.style.top = `${y - height - 40}px`;
+        // モバイル専用タップガイドを一時表示
+        showGuideToast('盤面をタップしても配置できます');
+      } else {
+        dragOverlay.style.top = `${y - height / 2}px`;
+      }
+    }
+
+    // グローバル移動イベントの監視
+    const handleMove = (e) => {
+      if (!isDragging) return;
+
+      const clientX = isTouchMode ? e.touches[0].clientX : e.clientX;
+      const clientY = isTouchMode ? e.touches[0].clientY : e.clientY;
+
+      dragCurrentPos = { x: clientX, y: clientY };
+      positionDragOverlay(clientX, clientY);
+
+      // 盤面ホバー時の座標計算（ドラッグ中）
+      // スマホでは指の上部オフセットされた仮想ポインターを配置基準にする
+      let targetY = clientY;
+      if (isTouchMode) {
+        targetY = clientY - dragOverlay.height - 40;
+      }
+
+      const cell = getBoardCellFromClient(clientX, targetY);
+      if (cell) {
+        const shape = slots[dragIndex].shape;
+        // ブロックの中心がセルに乗るように微補正（左上を基準にプレビュー）
+        const offsetCol = Math.floor(shape[0].length / 2);
+        const offsetRow = Math.floor(shape.length / 2);
+        
+        let previewX = cell.x - offsetCol;
+        let previewY = cell.y - offsetRow;
+
+        // グリッド境界に丸める
+        previewX = Math.max(0, Math.min(10 - shape[0].length, previewX));
+        previewY = Math.max(0, Math.min(10 - shape.length, previewY));
+
+        boardHoverCell = { x: previewX, y: previewY };
+      } else {
+        boardHoverCell = { x: -1, y: -1 };
+      }
+    };
+
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('touchmove', handleMove, { passive: false });
+
+    // 2. 指が離れた（ドロップ ＆ タップ確定）
+    const handleEnd = (e) => {
+      if (!isDragging) return;
+
+      const deltaX = Math.abs(dragCurrentPos.x - dragStartPos.x);
+      const deltaY = Math.abs(dragCurrentPos.y - dragStartPos.y);
+      const isTap = deltaX < 8 && deltaY < 8; // 動いていなければ単なるタップとみなす
+
+      dragOverlay.style.display = 'none';
+
+      if (isTap) {
+        // 単なるタップ操作：タップモードにシフト
+        isDragging = false;
+        boardHoverCell = { x: -1, y: -1 };
+        drawAllSlots();
+        return;
+      }
+
+      // ドラッグ終了による配置確定処理
+      if (boardHoverCell.x !== -1 && boardHoverCell.y !== -1) {
+        const block = slots[dragIndex];
+        if (canPlaceBlock(board, block.shape, boardHoverCell.x, boardHoverCell.y)) {
+          // 配置成功！
+          placeBlockOnBoard(block, boardHoverCell.x, boardHoverCell.y);
+          slots[dragIndex] = null;
+          selectedSlotIndex = null;
+          sounds.playPlace();
+          checkAndClearLines();
+          replenishSlots();
+        }
+      }
+
+      // クリーンアップ
+      isDragging = false;
+      dragIndex = null;
+      boardHoverCell = { x: -1, y: -1 };
+      drawAllSlots();
+    };
+
+    window.addEventListener('mouseup', handleEnd);
+    window.addEventListener('touchend', handleEnd);
+
+    // 3. 盤面の直接クリックによる「指差し配置（タップ２ステップ）」
+    boardCanvas.addEventListener('click', (e) => {
+      sounds.init();
+      if (selectedSlotIndex === null || !slots[selectedSlotIndex]) return;
+
+      const cell = getBoardCellFromClient(e.clientX, e.clientY);
+      if (cell) {
+        const block = slots[selectedSlotIndex];
+        const shape = block.shape;
+
+        // タップした場所を中心に配置を調整
+        const offsetCol = Math.floor(shape[0].length / 2);
+        const offsetRow = Math.floor(shape.length / 2);
+        
+        let targetX = cell.x - offsetCol;
+        let targetY = cell.y - offsetRow;
+
+        // グリッドをはみ出さない補正
+        targetX = Math.max(0, Math.min(10 - shape[0].length, targetX));
+        targetY = Math.max(0, Math.min(10 - shape.length, targetY));
+
+        if (canPlaceBlock(board, shape, targetX, targetY)) {
+          placeBlockOnBoard(block, targetX, targetY);
+          slots[selectedSlotIndex] = null;
+          selectedSlotIndex = null;
+          sounds.playPlace();
+          checkAndClearLines();
+          replenishSlots();
+          drawAllSlots();
+        } else {
+          // 配置不能の場合はほのかに怒る音が鳴るか、光りでお知らせ
+          showGuideToast('そこには配置できませぬ');
+        }
+      }
+    });
+
+    // 盤面上のマウスホバー（PC用のタップ配置時のプレビュー）
+    boardCanvas.addEventListener('mousemove', (e) => {
+      if (isDragging || selectedSlotIndex === null || !slots[selectedSlotIndex]) {
+        if (!isDragging) boardHoverCell = { x: -1, y: -1 };
+        return;
+      }
+      const cell = getBoardCellFromClient(e.clientX, e.clientY);
+      if (cell) {
+        const shape = slots[selectedSlotIndex].shape;
+        const offsetCol = Math.floor(shape[0].length / 2);
+        const offsetRow = Math.floor(shape.length / 2);
+        
+        let previewX = cell.x - offsetCol;
+        let previewY = cell.y - offsetRow;
+        previewX = Math.max(0, Math.min(10 - shape[0].length, previewX));
+        previewY = Math.max(0, Math.min(10 - shape.length, previewY));
+
+        boardHoverCell = { x: previewX, y: previewY };
+      } else {
+        boardHoverCell = { x: -1, y: -1 };
+      }
+    });
+
+    boardCanvas.addEventListener('mouseleave', () => {
+      if (!isDragging) boardHoverCell = { x: -1, y: -1 };
+    });
+
+    // 盤面にブロックを描き写す
+    function placeBlockOnBoard(block, startX, startY) {
+      const shape = block.shape;
+      const pId = block.patternId;
+      let blockCellsPlaced = 0;
+
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[0].length; c++) {
+          if (shape[r][c] !== 0) {
+            board[startY + r][startX + c] = pId;
+            blockCellsPlaced++;
+          }
+        }
+      }
+      // ブロックを置いた時点で、配置したマス数に応じた基礎スコア
+      score += blockCellsPlaced;
+      updateScoreUI();
+    }
+
+    // 操作ガイド表示トースト
+    function showGuideToast(msg) {
+      const toast = document.getElementById('guide-toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2500);
+    }
+
+    // --- メニューボタンなどの制御 ---
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      sounds.init();
+      if (confirm('本当にもう一度「一から」やり直しますか？')) {
+        initGame();
+      }
+    });
+
+    // 音響ボタンのトグル
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn.addEventListener('click', () => {
+      sounds.init();
+      sounds.muted = !sounds.muted;
+      soundBtn.textContent = `音響: ${sounds.muted ? '切' : '入'}`;
+    });
+
+    // モーダルの表示非表示
+    const helpBtn = document.getElementById('help-btn');
+    const helpModal = document.getElementById('help-modal');
+    const closeHelpBtn = document.getElementById('close-help-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const gameOverModal = document.getElementById('game-over-modal');
+
+    helpBtn.addEventListener('click', () => {
+      sounds.init();
+      helpModal.style.display = 'flex';
+    });
+
+    closeHelpBtn.addEventListener('click', () => {
+      sounds.init();
+      helpModal.style.display = 'none';
+    });
+
+    restartBtn.addEventListener('click', () => {
+      sounds.init();
+      initGame();
+    });
+
+    function hideModals() {
+      helpModal.style.display = 'none';
+      gameOverModal.style.display = 'none';
+    }
+
+    // --- メイン描画ループ (アニメーション) ---
+    function gameLoop() {
+      drawBoard();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 開始
+    initGame();
+    gameLoop();
+  </script>
+</body>
+</html>
